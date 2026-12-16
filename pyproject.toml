@@ -1,0 +1,90 @@
+[build-system]
+requires = ["setuptools>=75.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skill-chaining"
+version = "0.1.0"
+description = "Autonomous multi-skill DAG and StateFuzz FSM orchestrator for large AI agent skill libraries (200+ SKILL.md modules) with Generator!=Critic verification and pure-safe Rust graph/FSM acceleration."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Serhii Kupriienko", email = "61395455+skupriienko@users.noreply.github.com" },
+]
+maintainers = [
+    { name = "Serhii Kupriienko", email = "61395455+skupriienko@users.noreply.github.com" },
+]
+keywords = [
+    "skill-chaining",
+    "statefuzz",
+    "fsm",
+    "ai-agents",
+    "mcp",
+    "skills",
+    "orchestration",
+    "dag",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "hypothesis>=6.0.0",
+    "ruff>=0.11.0",
+    "mypy>=1.14.0",
+]
+
+[project.scripts]
+skill-chain = "skill_chaining.cli:main"
+skill-chain-mcp = "skill_chaining.mcp:main"
+
+[project.urls]
+Homepage = "https://github.com/skupriienko/skill-chaining"
+Repository = "https://github.com/skupriienko/skill-chaining.git"
+Issues = "https://github.com/skupriienko/skill-chaining/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"*" = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-W error"
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "S"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101", "S603", "S607"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+
+[tool.mutmut]
+paths_to_mutate = ["src/skill_chaining/statefuzz_engine.py", "src/skill_chaining/mesh.py"]
+tests_dir = ["tests/unit/"]

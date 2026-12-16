@@ -1,0 +1,22 @@
+[package]
+name = "skill-chain-rs"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Pure-safe zero-dependency Rust microkernel for skill-chaining DAG and StateFuzz FSM verification."
+
+[lib]
+name = "skill_chain_rs"
+path = "src/lib.rs"
+
+[[bin]]
+name = "skill-chain-rs"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
