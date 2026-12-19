@@ -13,10 +13,22 @@ def test_all_seven_statefuzz_invariant_boundaries() -> None:
     # 3. Missing terminals
     assert "missing_terminals" in fuzz_fsm_py(["a", "b"], "a", [], [("a", "b")])["violations"]
     # 4. Non-terminal deadlock
-    assert "non_terminal_deadlock:dead" in fuzz_fsm_py(["a", "dead", "b"], "a", ["b"], [("a", "dead"), ("a", "b")])["violations"]
+    assert (
+        "non_terminal_deadlock:dead"
+        in fuzz_fsm_py(["a", "dead", "b"], "a", ["b"], [("a", "dead"), ("a", "b")])["violations"]
+    )
     # 5. Terminal with outgoing edge
-    assert "terminal_has_outgoing:b" in fuzz_fsm_py(["a", "b"], "a", ["b"], [("a", "b"), ("b", "a")])["violations"]
+    assert (
+        "terminal_has_outgoing:b"
+        in fuzz_fsm_py(["a", "b"], "a", ["b"], [("a", "b"), ("b", "a")])["violations"]
+    )
     # 6. Unreachable from start
-    assert "unreachable_from_start:orphan" in fuzz_fsm_py(["a", "orphan", "b"], "a", ["b"], [("a", "b"), ("orphan", "b")])["violations"]
+    assert (
+        "unreachable_from_start:orphan"
+        in fuzz_fsm_py(["a", "orphan", "b"], "a", ["b"], [("a", "b"), ("orphan", "b")])["violations"]
+    )
     # 7. Unknown edge endpoint
-    assert "unknown_edge:a->ghost" in fuzz_fsm_py(["a", "b"], "a", ["b"], [("a", "b"), ("a", "ghost")])["violations"]
+    assert (
+        "unknown_edge:a->ghost"
+        in fuzz_fsm_py(["a", "b"], "a", ["b"], [("a", "b"), ("a", "ghost")])["violations"]
+    )

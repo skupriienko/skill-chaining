@@ -31,29 +31,46 @@ def test_cli_end_to_end(tmp_path: Path) -> None:
     db = tmp_path / "mesh.db"
     assert cli_main(["--skills-dir", str(sdir), "--db-path", str(db), "init"]) == 0
     assert cli_main(["--skills-dir", str(sdir), "--db-path", str(db), "mesh-check"]) == 0
-    assert cli_main(["--skills-dir", str(sdir), "--db-path", str(db), "path", "repo-scout", "eloquence-editor"]) == 0
-    assert cli_main(["--skills-dir", str(sdir), "--db-path", str(db), "workflows", "--modality", "universal"]) == 0
-    assert cli_main(["--skills-dir", str(sdir), "--db-path", str(db), "recommend", "public documentation"]) == 0
-    assert cli_main(["--skills-dir", str(sdir), "--db-path", str(db), "run", "Send public report", "--public"]) == 0
+    assert (
+        cli_main(["--skills-dir", str(sdir), "--db-path", str(db), "path", "repo-scout", "eloquence-editor"])
+        == 0
+    )
+    assert (
+        cli_main(["--skills-dir", str(sdir), "--db-path", str(db), "workflows", "--modality", "universal"])
+        == 0
+    )
+    assert (
+        cli_main(["--skills-dir", str(sdir), "--db-path", str(db), "recommend", "public documentation"]) == 0
+    )
+    assert (
+        cli_main(["--skills-dir", str(sdir), "--db-path", str(db), "run", "Send public report", "--public"])
+        == 0
+    )
     assert cli_main(["--skills-dir", str(sdir), "--db-path", str(db), "benchmark"]) == 0
 
 
 def test_mcp_stdio_handshake_and_7_tools(tmp_path: Path) -> None:
     sdir = _build_fixture_skills(tmp_path)
-    reqs = "\n".join(
-        [
-            json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}),
-            json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}),
-            json.dumps(
-                {
-                    "jsonrpc": "2.0",
-                    "id": 3,
-                    "method": "tools/call",
-                    "params": {"name": "skill_chain_path", "arguments": {"source_skill": "repo-scout", "target_skill": "eloquence-editor"}},
-                }
-            ),
-        ]
-    ) + "\n"
+    reqs = (
+        "\n".join(
+            [
+                json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}),
+                json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}),
+                json.dumps(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 3,
+                        "method": "tools/call",
+                        "params": {
+                            "name": "skill_chain_path",
+                            "arguments": {"source_skill": "repo-scout", "target_skill": "eloquence-editor"},
+                        },
+                    }
+                ),
+            ]
+        )
+        + "\n"
+    )
     proc = subprocess.run(
         [sys.executable, "-m", "skill_chaining.mcp", "--skills-dir", str(sdir)],
         input=reqs,

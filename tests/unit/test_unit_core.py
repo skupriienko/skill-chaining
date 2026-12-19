@@ -116,7 +116,11 @@ def test_rust_and_python_kernel_parity() -> None:
     assert bridge.toposort(nodes, dag) == toposort_py(nodes, dag) == ["a", "b", "c", "d"]
 
     w_edges = [("a", "b", 100), ("b", "d", 100), ("a", "c", 50), ("c", "d", 400)]
-    assert bridge.shortest_path(nodes, w_edges, "a", "d") == shortest_path_py(nodes, w_edges, "a", "d") == ["a", "b", "d"]
+    assert (
+        bridge.shortest_path(nodes, w_edges, "a", "d")
+        == shortest_path_py(nodes, w_edges, "a", "d")
+        == ["a", "b", "d"]
+    )
 
     states = ["s0", "s1", "done"]
     trans = [("s0", "s1"), ("s1", "done")]

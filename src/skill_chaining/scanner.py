@@ -294,9 +294,7 @@ def scan_skills_directory(
 
         phase = infer_phase(skill_id, description, tags)
         category = infer_category(skill_id, ccm_layer, tags)
-        mutating = any(k in skill_id.lower() for k in _MUTATION_KEYWORDS) or (
-            "mutat" in description.lower()
-        )
+        mutating = any(k in skill_id.lower() for k in _MUTATION_KEYWORDS) or ("mutat" in description.lower())
         token_est = max(60, min(8000, len(text.encode("utf-8")) // 4))
         cap_gain = 2.0 if phase in {SkillPhase.VERIFY, SkillPhase.CRITIQUE, SkillPhase.PLAN} else 1.5
 
@@ -401,7 +399,9 @@ def synthesize_skill_edges(nodes: list[SkillNode]) -> list[SkillEdge]:
             _add(n.skill_id, peer_id, EdgeKind.COMPLEMENTS, weight, "semantic_peer")
 
     # 6. Cross-category hub ring (BRIDGES_DOMAIN) so any category reaches every other category
-    cat_hubs = sorted((sorted(c_nodes, key=lambda x: x.skill_id)[0].skill_id, cat) for cat, c_nodes in by_cat.items())
+    cat_hubs = sorted(
+        (sorted(c_nodes, key=lambda x: x.skill_id)[0].skill_id, cat) for cat, c_nodes in by_cat.items()
+    )
     for i in range(len(cat_hubs)):
         u_id, u_cat = cat_hubs[i]
         v_id, v_cat = cat_hubs[(i + 1) % len(cat_hubs)]
@@ -413,7 +413,11 @@ def synthesize_skill_edges(nodes: list[SkillNode]) -> list[SkillEdge]:
     if eloquence_nodes:
         primary_eloq = eloquence_nodes[0]
         for n in nodes:
-            if not is_eloquence_or_comm_skill(n) and n.phase in {SkillPhase.EXECUTE, SkillPhase.VERIFY, SkillPhase.SYNTHESIZE}:
+            if not is_eloquence_or_comm_skill(n) and n.phase in {
+                SkillPhase.EXECUTE,
+                SkillPhase.VERIFY,
+                SkillPhase.SYNTHESIZE,
+            }:
                 _add(n.skill_id, primary_eloq.skill_id, EdgeKind.POLISHES_OUTPUT, 2.2, "human_output_polish")
 
     # 8. Connected-component safety stitch across sorted nodes if any island remains

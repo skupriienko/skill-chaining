@@ -13,15 +13,23 @@ from .workflows import list_workflows, recommend_workflows
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="skill-chain", description="Autonomous StateFuzz skill-chaining CLI")
-    parser.add_argument("--skills-dir", type=Path, default=Path("skills"), help="Directory of */SKILL.md modules")
+    parser = argparse.ArgumentParser(
+        prog="skill-chain", description="Autonomous StateFuzz skill-chaining CLI"
+    )
+    parser.add_argument(
+        "--skills-dir", type=Path, default=Path("skills"), help="Directory of */SKILL.md modules"
+    )
     parser.add_argument("--packs-file", type=Path, default=None, help="Optional packs.yaml manifest")
     parser.add_argument("--db-path", type=Path, default=None, help="Optional SQLite FTS5 store path")
 
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("init", help="Index skills into FTS5 database")
-    sub.add_parser("summary", help="Show indexed skill mesh summary").add_argument("--json", action="store_true")
-    sub.add_parser("mesh-check", help="Verify full any-to-any mesh connectivity").add_argument("--json", action="store_true")
+    sub.add_parser("summary", help="Show indexed skill mesh summary").add_argument(
+        "--json", action="store_true"
+    )
+    sub.add_parser("mesh-check", help="Verify full any-to-any mesh connectivity").add_argument(
+        "--json", action="store_true"
+    )
     sub.add_parser("catalog", help="List indexed skills by phase").add_argument("--json", action="store_true")
 
     p_search = sub.add_parser("search", help="Search skills matching a query")
@@ -115,20 +123,42 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "search":
         hits = orch.mesh.search(args.query, limit=args.limit)
-        print(compact_json_output({"query": args.query, "count": len(hits), "hits": [{"skill_id": h.skill_id, "phase": h.phase.value, "description": h.description[:120]} for h in hits]}))
+        print(
+            compact_json_output(
+                {
+                    "query": args.query,
+                    "count": len(hits),
+                    "hits": [
+                        {"skill_id": h.skill_id, "phase": h.phase.value, "description": h.description[:120]}
+                        for h in hits
+                    ],
+                }
+            )
+        )
         return 0
     if args.command == "friends":
         print(compact_json_output({"skill_id": args.skill_id, "friends": orch.mesh.friends(args.skill_id)}))
         return 0
     if args.command == "opponents":
-        print(compact_json_output({"skill_id": args.skill_id, "opponents": orch.mesh.opponents(args.skill_id)}))
+        print(
+            compact_json_output({"skill_id": args.skill_id, "opponents": orch.mesh.opponents(args.skill_id)})
+        )
         return 0
     if args.command == "neighbors":
         print(compact_json_output(orch.mesh.neighbors(args.skill_id, hops=args.hops)))
         return 0
     if args.command == "path":
         paths = orch.mesh.alternative_paths(args.source_skill, args.target_skill, k=args.k)
-        print(compact_json_output({"source": args.source_skill, "target": args.target_skill, "found": bool(paths), "paths": paths}))
+        print(
+            compact_json_output(
+                {
+                    "source": args.source_skill,
+                    "target": args.target_skill,
+                    "found": bool(paths),
+                    "paths": paths,
+                }
+            )
+        )
         return 0 if paths else 1
     if args.command == "onboard":
         node = SkillNode(
@@ -142,7 +172,11 @@ def main(argv: list[str] | None = None) -> int:
         orch.mesh.ensure_connected_mesh()
         if orch.db is not None:
             orch.db.upsert_all(list(orch.mesh.nodes.values()), orch.mesh.edges)
-        print(compact_json_output({"ok": True, "onboarded": node.skill_id, "total_skills": len(orch.mesh.nodes)}))
+        print(
+            compact_json_output(
+                {"ok": True, "onboarded": node.skill_id, "total_skills": len(orch.mesh.nodes)}
+            )
+        )
         return 0
     if args.command == "run":
         res = orch.run(

@@ -64,7 +64,11 @@ class SkillMesh:
             ru, rv = _find(u), _find(v)
             if ru != rv:
                 parent[rv] = ru
-                self.edges.append(SkillEdge(source=u, target=v, kind=EdgeKind.BRIDGES_DOMAIN, weight=1.0, reason="mesh_stitch"))
+                self.edges.append(
+                    SkillEdge(
+                        source=u, target=v, kind=EdgeKind.BRIDGES_DOMAIN, weight=1.0, reason="mesh_stitch"
+                    )
+                )
                 added += 1
         return added
 
@@ -126,7 +130,9 @@ class SkillMesh:
             "by_edge_kind": by_kind,
         }
 
-    def _weighted_mesh_edges(self, *, penalty_edges: set[tuple[str, str]] | None = None) -> list[tuple[str, str, int]]:
+    def _weighted_mesh_edges(
+        self, *, penalty_edges: set[tuple[str, str]] | None = None
+    ) -> list[tuple[str, str, int]]:
         weighted: list[tuple[str, str, int]] = []
         pen = penalty_edges or set()
         for e in self.edges:
@@ -141,7 +147,9 @@ class SkillMesh:
 
     def find_path(self, source_id: str, target_id: str) -> list[str]:
         """Find minimum-cost multi-hop skill path via Rust/Python Dijkstra."""
-        path = self.kernel.shortest_path(sorted(self.nodes), self._weighted_mesh_edges(), source_id, target_id)
+        path = self.kernel.shortest_path(
+            sorted(self.nodes), self._weighted_mesh_edges(), source_id, target_id
+        )
         return path or []
 
     def alternative_paths(self, source_id: str, target_id: str, *, k: int = 3) -> list[list[str]]:
@@ -196,11 +204,21 @@ class SkillMesh:
     def friends(self, skill_id: str) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
         for e in self.edges:
-            if e.kind in {EdgeKind.COMPLEMENTS, EdgeKind.PACK_SIBLING, EdgeKind.PIPES_TO, EdgeKind.BRIDGES_DOMAIN, EdgeKind.POLISHES_OUTPUT}:
+            if e.kind in {
+                EdgeKind.COMPLEMENTS,
+                EdgeKind.PACK_SIBLING,
+                EdgeKind.PIPES_TO,
+                EdgeKind.BRIDGES_DOMAIN,
+                EdgeKind.POLISHES_OUTPUT,
+            }:
                 if e.source == skill_id:
-                    out.append({"skill_id": e.target, "kind": e.kind.value, "weight": e.weight, "reason": e.reason})
+                    out.append(
+                        {"skill_id": e.target, "kind": e.kind.value, "weight": e.weight, "reason": e.reason}
+                    )
                 elif e.target == skill_id and e.kind in _BIDIRECTIONAL_KINDS:
-                    out.append({"skill_id": e.source, "kind": e.kind.value, "weight": e.weight, "reason": e.reason})
+                    out.append(
+                        {"skill_id": e.source, "kind": e.kind.value, "weight": e.weight, "reason": e.reason}
+                    )
         out.sort(key=lambda x: (-float(x["weight"]), str(x["skill_id"])))
         return out
 
@@ -209,9 +227,13 @@ class SkillMesh:
         for e in self.edges:
             if e.kind == EdgeKind.CRITIQUES:
                 if e.source == skill_id:
-                    out.append({"skill_id": e.target, "kind": e.kind.value, "weight": e.weight, "reason": e.reason})
+                    out.append(
+                        {"skill_id": e.target, "kind": e.kind.value, "weight": e.weight, "reason": e.reason}
+                    )
                 elif e.target == skill_id:
-                    out.append({"skill_id": e.source, "kind": e.kind.value, "weight": e.weight, "reason": e.reason})
+                    out.append(
+                        {"skill_id": e.source, "kind": e.kind.value, "weight": e.weight, "reason": e.reason}
+                    )
         out.sort(key=lambda x: (-float(x["weight"]), str(x["skill_id"])))
         return out
 

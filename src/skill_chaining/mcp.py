@@ -64,7 +64,10 @@ TOOLS: list[dict[str, Any]] = [
         "description": "List or recommend generic 4-modality workflows (universal, usual, possible, desired).",
         "inputSchema": {
             "type": "object",
-            "properties": {"query": {"type": "string", "default": ""}, "modality": {"type": "string", "default": ""}},
+            "properties": {
+                "query": {"type": "string", "default": ""},
+                "modality": {"type": "string", "default": ""},
+            },
         },
     },
     {
@@ -124,7 +127,10 @@ def handle_mcp_request(
             data = res.to_dict(compact=True)
         elif name == "skill_chain_search":
             hits = orch.mesh.search(str(args.get("query", "")), limit=int(args.get("limit", 12)))
-            data = {"count": len(hits), "hits": [{"skill_id": h.skill_id, "phase": h.phase.value} for h in hits]}
+            data = {
+                "count": len(hits),
+                "hits": [{"skill_id": h.skill_id, "phase": h.phase.value} for h in hits],
+            }
         elif name == "skill_chain_relations":
             sid = str(args.get("skill_id", ""))
             data = {"skill_id": sid, "friends": orch.mesh.friends(sid), "opponents": orch.mesh.opponents(sid)}
@@ -143,11 +149,17 @@ def handle_mcp_request(
                 data = {"count": len(wfs), "workflows": wfs}
         elif name == "skill_chain_fuzz":
             spec = extract_fsm_from_markdown(Path(str(args.get("plan_path", ""))))
-            data = SkillStateFuzzValidator(orch.mesh.kernel).fuzz_spec(spec, trials=int(args.get("trials", 200)))
+            data = SkillStateFuzzValidator(orch.mesh.kernel).fuzz_spec(
+                spec, trials=int(args.get("trials", 200))
+            )
         elif name == "skill_chain_summary":
             data = orch.mesh.summary()
         else:
-            return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": f"Unknown tool: {name}"}}
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32601, "message": f"Unknown tool: {name}"},
+            }
         return {
             "jsonrpc": "2.0",
             "id": req_id,

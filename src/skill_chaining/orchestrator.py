@@ -24,18 +24,52 @@ from .statefuzz_engine import SkillStateFuzzValidator, is_human_or_public_query
 from .workflows import WorkflowBlueprint
 
 INTENT_PHASES: dict[str, tuple[SkillPhase, ...]] = {
-    "auto": (SkillPhase.DISCOVER, SkillPhase.PLAN, SkillPhase.EXECUTE, SkillPhase.CRITIQUE, SkillPhase.VERIFY, SkillPhase.SYNTHESIZE),
+    "auto": (
+        SkillPhase.DISCOVER,
+        SkillPhase.PLAN,
+        SkillPhase.EXECUTE,
+        SkillPhase.CRITIQUE,
+        SkillPhase.VERIFY,
+        SkillPhase.SYNTHESIZE,
+    ),
     "investigation": (SkillPhase.DISCOVER, SkillPhase.CRITIQUE, SkillPhase.VERIFY, SkillPhase.SYNTHESIZE),
     "research": (SkillPhase.DISCOVER, SkillPhase.PLAN, SkillPhase.VERIFY, SkillPhase.SYNTHESIZE),
     "planning": (SkillPhase.DISCOVER, SkillPhase.PLAN, SkillPhase.CRITIQUE, SkillPhase.SYNTHESIZE),
-    "implementation": (SkillPhase.DISCOVER, SkillPhase.PLAN, SkillPhase.EXECUTE, SkillPhase.CRITIQUE, SkillPhase.VERIFY, SkillPhase.SYNTHESIZE),
-    "refactoring": (SkillPhase.DISCOVER, SkillPhase.EXECUTE, SkillPhase.CRITIQUE, SkillPhase.VERIFY, SkillPhase.SYNTHESIZE),
+    "implementation": (
+        SkillPhase.DISCOVER,
+        SkillPhase.PLAN,
+        SkillPhase.EXECUTE,
+        SkillPhase.CRITIQUE,
+        SkillPhase.VERIFY,
+        SkillPhase.SYNTHESIZE,
+    ),
+    "refactoring": (
+        SkillPhase.DISCOVER,
+        SkillPhase.EXECUTE,
+        SkillPhase.CRITIQUE,
+        SkillPhase.VERIFY,
+        SkillPhase.SYNTHESIZE,
+    ),
     "review": (SkillPhase.DISCOVER, SkillPhase.CRITIQUE, SkillPhase.VERIFY, SkillPhase.SYNTHESIZE),
     "security_audit": (SkillPhase.DISCOVER, SkillPhase.CRITIQUE, SkillPhase.VERIFY, SkillPhase.SYNTHESIZE),
-    "release": (SkillPhase.DISCOVER, SkillPhase.PLAN, SkillPhase.EXECUTE, SkillPhase.CRITIQUE, SkillPhase.VERIFY, SkillPhase.MUTATION_GATE, SkillPhase.SYNTHESIZE),
+    "release": (
+        SkillPhase.DISCOVER,
+        SkillPhase.PLAN,
+        SkillPhase.EXECUTE,
+        SkillPhase.CRITIQUE,
+        SkillPhase.VERIFY,
+        SkillPhase.MUTATION_GATE,
+        SkillPhase.SYNTHESIZE,
+    ),
     "documentation": (SkillPhase.DISCOVER, SkillPhase.EXECUTE, SkillPhase.CRITIQUE, SkillPhase.SYNTHESIZE),
     "communication": (SkillPhase.DISCOVER, SkillPhase.PLAN, SkillPhase.CRITIQUE, SkillPhase.SYNTHESIZE),
-    "publishing": (SkillPhase.DISCOVER, SkillPhase.EXECUTE, SkillPhase.CRITIQUE, SkillPhase.VERIFY, SkillPhase.SYNTHESIZE),
+    "publishing": (
+        SkillPhase.DISCOVER,
+        SkillPhase.EXECUTE,
+        SkillPhase.CRITIQUE,
+        SkillPhase.VERIFY,
+        SkillPhase.SYNTHESIZE,
+    ),
 }
 
 
@@ -135,7 +169,9 @@ class SkillChainOrchestrator:
         for phase in target_phases:
             match = next((c for c in candidates if c.phase == phase and c.skill_id not in used_ids), None)
             if match is None:
-                pool = [n for n in self.mesh.nodes.values() if n.phase == phase and n.skill_id not in used_ids]
+                pool = [
+                    n for n in self.mesh.nodes.values() if n.phase == phase and n.skill_id not in used_ids
+                ]
                 if pool:
                     pool.sort(key=lambda n: (-n.capability_gain, n.token_cost_est, n.skill_id))
                     match = pool[0]
@@ -311,7 +347,9 @@ class SkillChainOrchestrator:
         combined_q = f"{blueprint.title}: " + " ".join(q for _, q in blueprint.role_queries)
         return self.run(
             combined_q,
-            intent="release" if blueprint.mutating else ("documentation" if blueprint.human_facing else "auto"),
+            intent="release"
+            if blueprint.mutating
+            else ("documentation" if blueprint.human_facing else "auto"),
             allow_mutation=allow_mutation,
             human_facing=blueprint.human_facing,
             trials=trials,
@@ -323,7 +361,9 @@ class SkillChainOrchestrator:
         """Run 100-point benchmark across context savings, StateFuzz, DAG safety, and ceiling."""
         res = self.run("Verify code security and refactor tests", intent="refactoring", trials=trials)
         ctx_pts = 30.0 if res.tokens_saved_ratio >= 0.5 else round(30.0 * res.tokens_saved_ratio, 1)
-        fuzz_pts = 25.0 if (res.statefuzz and res.statefuzz.valid and res.statefuzz.passed_trials == trials) else 0.0
+        fuzz_pts = (
+            25.0 if (res.statefuzz and res.statefuzz.valid and res.statefuzz.passed_trials == trials) else 0.0
+        )
         dag_pts = 20.0 if not self.mesh.has_cycle() else 0.0
         critic_pts = 15.0 if (res.statefuzz and res.statefuzz.generator_critic_ok) else 0.0
         cap_pts = 10.0 if len(compact_json_output(res.to_dict(compact=True))) <= MAX_STDOUT_CHARS else 0.0

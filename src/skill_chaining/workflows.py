@@ -287,7 +287,9 @@ def recommend_workflows(
     pool = list_workflows(modality)
     ranked: list[tuple[float, WorkflowBlueprint]] = []
     for wf in pool:
-        blob = f"{wf.workflow_id} {wf.title} {wf.description} {' '.join(q for _, q in wf.role_queries)}".lower()
+        blob = (
+            f"{wf.workflow_id} {wf.title} {wf.description} {' '.join(q for _, q in wf.role_queries)}".lower()
+        )
         wf_terms = set(re.findall(r"[a-z0-9]{3,}", blob))
         overlap = len(terms & wf_terms)
         score = round((overlap * 0.25) + wf.utility_prior, 4)
