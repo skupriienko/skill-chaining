@@ -1,95 +1,115 @@
-# Architecture — skill-chaining
+# `skill-chaining` Architecture
 
-## Overview
+`skill-chaining` compiles large libraries of agent skill modules (`200+` `*/SKILL.md` files and pack manifests) into StateFuzz-verified multi-phase DAG and FSM execution pipelines. It enforces `Generator != Critic` role separation, two-tier mutation gating, and a compact `<= 8,000`-character output ceiling to prevent context rot and self-grading loops.
 
-`skill-chaining` is structured as a modular, locally verifiable oss repository following strict separation between data ingestion/parsing, deterministic core logic, and output serialization/reporting.
-
-## System Pipeline
+## 1. Orchestration Pipeline
 
 ```text
-+--------------------+     +-----------------------+     +----------------------+
-|   Inputs / Specs   | --> |   Core Logic / Parse  | --> |  Verified Outputs    |
-| (files, args, API) |     | (deterministic rules) |     | (JSON, CSV, CLI/MCP) |
-+--------------------+     +-----------------------+     +----------------------+
-                                       |
-                                       v
-                           +-----------------------+
-                           |  Validation & Guards  |
-                           | (bounds, schema, SHA) |
-                           +-----------------------+
+  skills/*/SKILL.md (200+ modules) + pack manifests
+        |
+        v  1. Indexing (Level 1 progressive disclosure metadata)
+  SkillChainOrchestrator.from_directory(Path("./skills"))
+        |
+        v  2. DAG / FSM Compilation & Safety Gates
+  +----------------------------------------------------------+
+  | - Enforce Generator != Critic separation                 |
+  | - Apply two-tier mutation gate                           |
+  | - Compile embedded Markdown plan FSM                     |
+  +----------------------------------------------------------+
+        |
+        v  3. Pre-Execution Verification (StateFuzz)
+  statefuzz walk verifier (e.g., 200-500 seeded trials)
+        |
+        v  4. Compact Delivery (<= 8,000 chars)
+  skill-chain CLI  |  Python API  |  skill-chain-mcp (stdio)
 ```
 
-## Module Responsibilities
+## 2. Core Components & Real API Surface
 
-| Layer | Responsibility | Failure Boundary |
-| :--- | :--- | :--- |
-| Input / Parser | Reads local files, CLI flags, or structured payloads | Fails closed on malformed input or missing paths |
-| Core Engine | Applies deterministic domain logic and invariants | Pure functions; no silent exception swallowing |
-| Output / Export | Formats UTF-8 CSV, Markdown, JSON, or MCP responses | Atomic writes and deterministic ordering |
-| Verification | Automated tests and offline quickstart fixtures | CI-reproducible with zero external credentials |
+| Surface | Symbol / Command | Purpose | Invariant |
+| :--- | :--- | :--- | :--- |
+| **Orchestrator** | `skill_chaining.SkillChainOrchestrator.from_directory()` | Discovers `*/SKILL.md` modules and compiles pipelines | Deterministic indexing from directory |
+| **Execution API** | `orch.run(task, intent=...)` | Compiles and StateFuzz-verifies a multi-skill workflow | `result.statefuzz.passed_trials == 200` |
+| **CLI Summary** | `skill-chain --skills-dir ./skills summary --json` | Emits indexed catalog summary | Compact JSON output |
+| **CLI Run** | `skill-chain --skills-dir ./skills run "<task>" --intent <name>` | Compiles and verifies task pipeline | Enforces `Generator != Critic` |
+| **CLI Fuzz** | `skill-chain fuzz ./docs/spec.md --trials 500 --json` | Fuzzes embedded Markdown plan FSM | Bounded step/trial budget |
+| **MCP Server** | `skill-chain-mcp --skills-dir ./skills` | Exposes skill chaining over `stdio` JSON-RPC 2.0 | `<= 8,000`-char wire ceiling |
 
-## Data Flow & Design Principles
+## 3. Progressive Disclosure & Context Budgeting
 
-- **Offline-First:** Core functionality executes locally without requiring live third-party services.
-- **Clean Boundaries:** Parsing, computation, and I/O remain decoupled for straightforward unit testing.
-- **Explicit Errors:** Invalid inputs raise descriptive exceptions rather than silently producing corrupted output.
-- **Minimal Dependencies:** Relies on standard library primitives and well-maintained ecosystem packages.
-- **Documentation Sync:** Architecture diagrams and CLI/API tables stay aligned with repository entry points.
+Loading dozens of full `SKILL.md` files into one prompt exhausts model attention and causes instruction collisions. `skill-chaining` follows the three-tier progressive disclosure pattern:
 
-## Runtime Guarantees & Verification
+1. **Level 1 (Metadata Index):** Only skill names, descriptions, and pack manifests are scanned during `from_directory()`.
+2. **Level 2 (Selected Skill Body):** Only the skills selected for the active DAG phase are bound into the execution plan.
+3. **Level 3 (Compact Wire Projection):** Final outputs emitted via CLI or `skill-chain-mcp` are strictly bounded to `<= 8,000` characters, saving up to ~95% of context tokens relative to naive full-library stuffing.
 
-- **Determinism:** All core algorithms avoid hidden mutable global state and produce reproducible outputs given identical inputs and seeds.
-- **Safety Boundaries:** Input parsing enforces explicit bounds and sanitizes untrusted strings before rendering or persistence.
-- **Rust–Python Parity:** Where a `rust/` crate is present (`#![forbid(unsafe_code)]`), Python fallback modules preserve 1:1 behavioral parity.
-- **Zero Lock-In:** Local CLI execution requires no hosted SaaS backend, telemetry callback, or external API key.
-- **Testing:** Run `pytest -q` (and `cargo test --manifest-path rust/Cargo.toml` when Rust is present) before releasing changes.
+## 4. Separation of Concerns (`Generator != Critic`)
 
-## Operational Runbook
+A recurring failure mode in autonomous coding loops is self-grading—allowing the same skill that authored a patch to approve it. `skill-chaining` enforces structural separation between generation and critique phases, backed by a two-tier mutation gate that prevents unverified mutations from advancing.
 
-1. Install dependencies in an isolated virtual environment (`uv venv && uv pip install -e .`).
-2. Run the smoke test / quickstart example to confirm local environment integrity.
-3. Execute automated checks and inspect exit codes (`0` = pass, non-zero = actionable failure).
-4. Review diffs before tagging a release or updating documentation cross-links.
+## 5. Pre-Execution StateFuzz Verification
 
-## Failure Modes & Effects Analysis (AIAG-VDA FMEA)
+Every compiled pipeline invokes StateFuzz walk verification (default `200` trials, configurable to `500+` via `skill-chain fuzz`) before returning `result.status == "SUCCESS"`. This catches unreachable phases, missing terminals, and retry-loop cycles before the agent spends tokens executing the chain.
 
-| ID | Failure Mode | Effect | S | O | D | Action Priority | Mitigation |
-| :--- | :--- | :--- | :-: | :-: | :-: | :-: | :--- |
-| F-01 | Malformed or unexpected input format | Parse error or incorrect output | 7 | 4 | 2 | Medium | Validate schema/inputs up front; fail closed |
-| F-02 | Missing optional runtime dependency | Feature unavailable at runtime | 5 | 4 | 2 | Low | Guard optional imports and provide clear install hint |
-| F-03 | Upstream markup or spec drift | Selector or contract mismatch | 6 | 4 | 3 | Medium | Pin offline test fixtures and surface explicit errors |
-| F-04 | Unbounded resource usage on large input | High latency or memory spike | 6 | 3 | 2 | Low | Enforce explicit timeouts and input size caps |
-| F-05 | Silent exception or partial write | Corrupted output artifact | 8 | 2 | 2 | Low | Propagate errors and avoid partial overwrite |
+## 6. AIAG-VDA FMEA Controls
 
-## Extension Points
+| Failure Mode | Potential Effect | Severity | Detection / Control | Mitigation |
+| :--- | :--- | :-: | :--- | :--- |
+| Context rot from stuffing `200+` skills | Ignored instructions, hallucinations | High | Level 1–3 progressive disclosure + `<= 8,000c` ceiling | Emit compact phase-scoped plan only |
+| Self-grading loop (`Generator == Critic`) | Uncaught defects pass review | Critical | Structural role-separation check | Reject pipeline without distinct critic |
+| Unverified mutating skill executes first | Corrupted workspace state | High | Two-tier mutation gate | Gate mutating phases behind checks |
+| Cycle trap / unreachable FSM phase | Infinite agent loop or dead step | High | StateFuzz walk verifier (`200–500` trials) | Block execution before run starts |
+| Oversized MCP response | Client hook silent truncation | Medium | Hard `<= 8,000`-char output bound | Compact summary formatting |
+| Missing/malformed `SKILL.md` frontmatter | Incomplete skill discovery | Medium | Indexer validation during `from_directory()` | Report explicit path/parse error |
+| Cross-skill instruction injection | Hijacked downstream step | High | Phase isolation & scoped handoffs | Restrict outputs to structured summaries |
+| Ambiguous user intent routing | Wrong skill chain selected | Medium | Explicit `--intent` parameter | Support deterministic intent selection |
 
-- Add new fixture-backed tests under `tests/` whenever introducing parser or engine rules.
-- Keep examples under `examples/` runnable offline so users can verify behavior in under 30 seconds.
-- Document breaking interface changes in `CHANGELOG.md` and update `README.md` Quickstart snippets.
+## 7. Design Trade-Offs
 
-## See Also
+- **Why pair with `statefuzz` instead of ad-hoc Python loops?** Deterministic walk verification catches deadlocks and missing terminals before burning LLM tokens on multi-step execution.
+- **Why enforce `<= 8,000` characters?** Coding-agent CLI harnesses frequently truncate hook and MCP tool outputs past ~8KB; capping output guarantees lossless handoffs.
+- **Why filesystem-based `*/SKILL.md` discovery?** Keeps skills portable across editors and coding agents without locking definitions into a proprietary cloud database.
 
-- [README](../README.md)
-- [Competitive Research](COMPETITIVE_RESEARCH.md)
+## 8. Operational Characteristics
 
-## Security & Reliability Checklist
+- **Zero-daemon architecture:** Runs locally over a directory of Markdown skills with no vector DB or background server required.
+- **Composable transport:** Usable directly as a Python library (`SkillChainOrchestrator`), CLI (`skill-chain`), or `stdio` MCP server (`skill-chain-mcp`).
+- **Deterministic auditing:** JSON outputs (`--json`) integrate cleanly into CI/CD pipelines and automated agent evaluations.
 
-- Validate all external inputs (paths, CLI flags, XML/HTML payloads, JSON frames) before processing.
-- Reject untrusted path traversal segments and avoid dynamic code evaluation (`eval`/`exec`).
-- Pin explicit timeouts on any optional network operations (`<= 15` seconds by default).
-- Enforce deterministic sorting when emitting CSV, JSON, or Markdown artifacts to prevent noisy diffs.
-- Never embed credentials, tokens, or personal data in fixtures, logs, or committed configuration files.
+## 9. Related Documentation
 
-## Troubleshooting Matrix
+- [README.md](../README.md) — Quickstart, CLI, Python API, and MCP overview.
+- [COMPETITIVE_RESEARCH.md](COMPETITIVE_RESEARCH.md) — Comparison vs `LangGraph`, `CrewAI`, `DSPy`, and Anthropic `SKILL.md` patterns.
 
-| Symptom | Likely Cause | Resolution |
-| :--- | :--- | :--- |
-| ImportError on optional dependency | Extra not installed in active venv | Install optional extra or run pure-stdlib fallback |
-| Unexpected empty output | Input file empty or format mismatch | Run bundled quickstart fixture to verify parser |
-| Test failure after local edit | Behavior drift or broken contract | Inspect `pytest -q` traceback and restore invariant |
-| Slow execution on large file | Unbounded input or missing Rust build | Build optional Rust core or split large batch |
+## 10. Extension & Maintenance Guidelines
 
-## Changelog & Versioning Guidance
+- Keep `SKILL.md` files lean and action-oriented so Level 1 indexing stays fast across `200+` modules.
+- Always run `skill-chain fuzz` against newly added Markdown workflow specs before committing them to production packs.
+- Preserve `Generator != Critic` invariants when introducing custom phase templates or pack manifests.
+- Keep `skill-chain-mcp` responses strictly under `8,000` characters to maintain hook compatibility across all supported agent hosts.
+- Validate `summary --json` output stability in CI whenever adding new metadata fields.
+- Document any new intent categories alongside minimal runnable examples.
+- Avoid introducing mandatory external network calls during indexing or StateFuzz verification.
+- Track upstream `SKILL.md` frontmatter conventions to maintain seamless interoperability with Claude Code and other agent harnesses.
+- Ensure every mutating phase passes through the two-tier mutation gate with explicit rollback/verification criteria.
+- Re-check `result.statefuzz.passed_trials` assertions in integration tests after modifying FSM compiler rules.
 
-- Follow Semantic Versioning (`MAJOR.MINOR.PATCH`) for CLI flags, public Python APIs, and output schemas.
-- Document every breaking change in `CHANGELOG.md` before tagging a release.
+## 11. Sample Workflow Verification Checklist
+
+- Every skill folder contains a valid `*/SKILL.md` with frontmatter `name` and `description`.
+- Level 1 indexing scans metadata only without reading full skill bodies.
+- Level 2 phase compilation selects only skills relevant to the active `--intent`.
+- `Generator != Critic` separation verified structurally on every compiled chain.
+- Two-tier mutation gate blocks unverified mutating steps before review passes.
+- StateFuzz walk verifier executes `>= 200` trials (`500` via `skill-chain fuzz`).
+- CLI and `skill-chain-mcp` enforce the `<= 8,000`-character output ceiling.
+- `--json` outputs remain parseable by downstream CI/CD and agent harnesses.
+- `summary --json` reports accurate counts for `200+` skill libraries.
+- `run()` returns `result.status == "SUCCESS"` only when all gates pass.
+- `result.statefuzz.passed_trials` matches the configured trial count on success.
+- Zero network egress during local directory indexing or FSM fuzzing.
+- Zero mutation of source `SKILL.md` files during compilation.
+- Compatible with Claude Code and other `SKILL.md`-aware coding agents.
+- Graceful error reporting on malformed frontmatter or missing directories.
+- Clear distinction between planning (`skill-chain`) and execution (host agent).
+- Documentation stays synchronized with live CLI flags and MCP tool names.
